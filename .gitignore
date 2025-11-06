@@ -1,0 +1,28 @@
+# Compiled Files
+*.efi
+*.elf
+*.o
+*.so
+*.bin
+
+# Build outputs
+/build/
+
+# QEMU boot files (temporary copies for FAT filesystem)
+/EFI/
+/kernel.elf
+/initramfs.tar
+
+# QEMU Files
+NvVars
+
+# Deps
+.deps-obtained
+/third_party/cc-runtime/
+/third_party/limine*/
+/third_party/freestnd-c-hdrs/
+
+# Misc
+*.kate-swp
+*.zip
+*.tar.gz
