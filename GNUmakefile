@@ -179,6 +179,14 @@ override SRCFILES := $(shell find -L src third_party/cc-runtime/src -type f -not
 override SRCFILES += $(shell find -L build/generated -name "*.c" -type f 2>/dev/null | LC_ALL=C sort)
 # Add architecture specific files, if they exist.
 override SRCFILES += $(shell find -L src/arch/$(ARCH) -type f 2>/dev/null | LC_ALL=C sort)
+# Prototype build: keep only NN inference core sources in-kernel.
+override SRCFILES := $(filter-out \
+    src/kernel/neural_net/src/csv.cpp \
+    src/kernel/neural_net/src/dataloader.cpp \
+    src/kernel/neural_net/src/loss.cpp \
+    src/kernel/neural_net/src/math_impl.cpp \
+    src/kernel/neural_net/src/sgd.cpp, \
+    $(SRCFILES))
 # Obtain the object and header dependencies file names.
 override CFILES := $(filter %.c,$(SRCFILES))
 override CPPFILES := $(filter %.cpp,$(SRCFILES))

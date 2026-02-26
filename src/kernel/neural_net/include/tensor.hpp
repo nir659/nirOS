@@ -9,6 +9,8 @@ struct tensor {
     int cols = 0;
 
     tensor() = default;
+    tensor(int r, int c, float fill = 0.0f) { init(r, c, fill); }
+    ~tensor() { destroy(); }
 
     tensor(const tensor&) = delete;
     tensor& operator=(const tensor&) = delete;
@@ -34,6 +36,7 @@ struct tensor {
     }
 
     void init(int r, int c, float fill = 0.0f) {
+        destroy();
         rows = r;
         cols = c;
         data = static_cast<float*>(TENSOR_MALLOC(r * c * sizeof(float)));

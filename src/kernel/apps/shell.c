@@ -13,6 +13,8 @@
 #include "../hardware/pit.h"
 #include "../panic.h"
 
+extern void run_inference(void);
+
 int create_once = 0;
 int run_once = 0;
 void badapple_kthread() {
@@ -182,6 +184,13 @@ void start_shell() {
                 *fault = 0xDEADBEEF;
             } else if (strncmp("PANIC", to_upper(charBuffer), 5) == 0) {
                 panic("You asked for this lmao", 0, 0, 0, 0);
+            } else if (strncmp("NN", to_upper(charBuffer), 2) == 0 || strncmp("TRAIN", to_upper(charBuffer), 5) == 0) {
+                for (int i = 0; i < 62 - 1; ++i) {
+                    charBuffer[i] = ' ';
+                }
+                printf("Kernel: Running NN prototype\n");
+                run_inference();
+                charBufferIndex = 0;
             } else {
                 int validCommand = 0;
                 if (!validCommand && charBuffer[0] != ' ') {

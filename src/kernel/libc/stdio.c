@@ -133,8 +133,10 @@ int printf(const char* fmt, ...) {
         termY = TERM_HEIGHT - 1;
     }
 
-    strcpy(terminal[termY], "                                                                                ");
-    strcpy(terminal[termY], tmp);
+    memset(terminal[termY], ' ', TERM_WIDTH);
+    for (int i = 0; tmp[i] != '\0' && i < TERM_WIDTH; ++i) {
+        terminal[termY][i] = tmp[i];
+    }
     termY++;
     term_updated = 1;
 
@@ -152,6 +154,10 @@ int printf(const char* fmt, ...) {
 }
 
 int snprintf(char *str, size_t n, const char *fmt, ...) {
+    if (n == 0) {
+        return 0;
+    }
+
     char tmp[n];
     size_t ix = 0;
 
@@ -269,7 +275,12 @@ int snprintf(char *str, size_t n, const char *fmt, ...) {
     tmp[ix] = '\0';
     va_end(args);
 
-    strcpy(str, tmp);
+    for (size_t i = 0; i < n; ++i) {
+        str[i] = tmp[i];
+        if (tmp[i] == '\0') {
+            break;
+        }
+    }
 
     return 0;
 }

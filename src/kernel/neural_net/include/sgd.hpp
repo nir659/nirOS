@@ -10,5 +10,5 @@ struct sgd {
 
     explicit sgd(float lr) : learning_rate(lr) {}
 
-    void step(network& net, const std::vector<dense_layer::gradients>& grads);
+    void step(network& net, const gradients_list& grads);
 };

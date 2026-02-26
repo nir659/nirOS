@@ -1,17 +1,14 @@
 #include "dense.hpp"
 #include "rng.hpp"
-#include <cmath>
-#include <random>
 
 dense_layer::dense_layer(size_t in_features, size_t out_features) {
     weights.init(static_cast<int>(in_features), static_cast<int>(out_features));
     biases.init(1, static_cast<int>(out_features), 0.0f);
 
-    float limit = std::sqrt(6.0f / static_cast<float>(in_features + out_features));
-    std::uniform_real_distribution<float> dist(-limit, limit);
+    float limit = sqrtf(6.0f / static_cast<float>(in_features + out_features));
 
     for (int i = 0; i < weights.size(); ++i) {
-        weights.data[i] = dist(global_rng());
+        weights.data[i] = rng_uniform(-limit, limit);
     }
 }
 
