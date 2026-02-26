@@ -2,6 +2,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 extern void *memcpy(void *dest, const void *src, size_t n);
 extern void *memset(void *s, int c, size_t n);
 extern void *memmove(void *dest, const void *src, size_t n);
@@ -12,3 +16,7 @@ extern int strncmp(const char *s1, const char *s2, unsigned long n);
 
 extern char *strcpy(char *strDest, const char *strSrc);
 extern size_t strlen(const char *str);
+
+#ifdef __cplusplus
+}
+#endif

@@ -73,6 +73,7 @@ override CFLAGS += \
     -Wall \
     -Wextra \
     -std=gnu11 \
+    -DKERNEL_MODE \
     -nostdinc \
     -ffreestanding \
     -fno-stack-protector \
@@ -83,9 +84,12 @@ override CFLAGS += \
     -fdata-sections \
     -mgeneral-regs-only \
 
+override CXXFLAGS = $(filter-out -std=gnu11 -mgeneral-regs-only,$(CFLAGS))
+
 # Internal C preprocessor flags that should not be changed by the user.
 override CPPFLAGS := \
     -I src \
+    -I src/kernel/neural_net/include \
     -I build/generated \
     -I third_party/limine-protocol/include \
     -isystem third_party/freestnd-c-hdrs/include \
@@ -177,6 +181,7 @@ override SRCFILES += $(shell find -L build/generated -name "*.c" -type f 2>/dev/
 override SRCFILES += $(shell find -L src/arch/$(ARCH) -type f 2>/dev/null | LC_ALL=C sort)
 # Obtain the object and header dependencies file names.
 override CFILES := $(filter %.c,$(SRCFILES))
+override CPPFILES := $(filter %.cpp,$(SRCFILES))
 override ASFILES := $(filter %.S,$(SRCFILES))
 ifeq ($(ARCH),x86_64)
 override NASMFILES := $(filter %.asm,$(SRCFILES))
@@ -184,13 +189,15 @@ endif
 # Transform paths: strip 'build/' prefix from generated files for object paths
 override OBJ_CFILES := $(CFILES)
 override OBJ_CFILES := $(patsubst build/%,%,$(OBJ_CFILES))
-override OBJ := $(addprefix build/obj/$(ARCH)/,$(OBJ_CFILES:.c=.c.o) $(ASFILES:.S=.S.o))
+override OBJ_CPPFILES := $(CPPFILES)
+override OBJ_CPPFILES := $(patsubst build/%,%,$(OBJ_CPPFILES))
+override OBJ := $(addprefix build/obj/$(ARCH)/,$(OBJ_CFILES:.c=.c.o) $(OBJ_CPPFILES:.cpp=.cpp.o) $(ASFILES:.S=.S.o))
 ifeq ($(ARCH),x86_64)
 override OBJ_NASMFILES := $(NASMFILES)
 override OBJ_NASMFILES := $(patsubst build/%,%,$(OBJ_NASMFILES))
 override OBJ += $(addprefix build/obj/$(ARCH)/,$(OBJ_NASMFILES:.asm=.asm.o))
 endif
-override HEADER_DEPS := $(addprefix build/obj/$(ARCH)/,$(OBJ_CFILES:.c=.c.d) $(ASFILES:.S=.S.d))
+override HEADER_DEPS := $(addprefix build/obj/$(ARCH)/,$(OBJ_CFILES:.c=.c.d) $(OBJ_CPPFILES:.cpp=.cpp.d) $(ASFILES:.S=.S.d))
 
 .PHONY: run
 run:
@@ -228,6 +235,11 @@ build/obj/$(ARCH)/%.c.o: %.c GNUmakefile
 	mkdir -p "$(dir $@)"
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
+# Math intrinsics use floating-point operations, so they cannot use -mgeneral-regs-only.
+build/obj/$(ARCH)/src/kernel/libc/math.c.o: src/kernel/libc/math.c GNUmakefile
+	mkdir -p "$(dir $@)"
+	$(CC) $(filter-out -mgeneral-regs-only,$(CFLAGS)) $(CPPFLAGS) -c $< -o $@
+
 # Special rule for generated files in build/generated/
 build/obj/$(ARCH)/generated/%.c.o: build/generated/%.c GNUmakefile
 	mkdir -p "$(dir $@)"
@@ -237,6 +249,13 @@ build/obj/$(ARCH)/generated/%.c.o: build/generated/%.c GNUmakefile
 build/obj/$(ARCH)/%.S.o: %.S GNUmakefile
 	mkdir -p "$(dir $@)"
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
+
+# Compilation rules for *.cpp files.
+build/obj/$(ARCH)/%.cpp.o: %.cpp GNUmakefile
+	mkdir -p "$(dir $@)"
+	# -fno-exceptions: We don't have unwinding support
+	# -fno-rtti: We don't have type info support
+	$(CC) $(CXXFLAGS) $(CPPFLAGS) -std=gnu++23 -fno-exceptions -fno-rtti -fno-use-cxa-atexit -fno-threadsafe-statics -c $< -o $@
 
 ifeq ($(ARCH),x86_64)
 # Compilation rules for *.asm (nasm) files.
