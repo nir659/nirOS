@@ -91,7 +91,7 @@ static float parse_float_token(const char* start, const char* end) {
     return sign * value;
 }
 
-tensor load_csv(const char* path) {
+tensor load_csv(const char* path, int normalize_255) {
     tensor result;
     if (path == NULL) {
         return result;
@@ -201,7 +201,11 @@ tensor load_csv(const char* path) {
         for (const char* p = line_start; ; ++p) {
             if (p == line_end || *p == ',') {
                 if (col < cols) {
-                    result[row, col] = parse_float_token(token_start, p);
+                    float value = parse_float_token(token_start, p);
+                    if (normalize_255) {
+                        value *= (1.0f / 255.0f);
+                    }
+                    result[row, col] = value;
                 }
                 ++col;
                 if (p == line_end) {

@@ -26,6 +26,11 @@ static int tarfs_find_file(const char* path, unsigned char** file_data, int* fil
         return -1;
     }
 
+    size_t path_len = strlen(path);
+    if (path_len + 2 > 256) {
+        return -1;
+    }
+
     char tarPath[256];
     tarPath[0] = '.';
     strcpy(tarPath + 1, path);

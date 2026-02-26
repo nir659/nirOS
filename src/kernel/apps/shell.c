@@ -4,8 +4,10 @@
 #include "../libc/stdio.h"
 #include "../libc/stdlib.h"
 #include "../filesystem/filesystem.h"
+#include "../filesystem/tarfs/tarfs.h"
 #include "../renderer/fb_renderer.h"
 #include "../memory/memory_debug.h"
+#include "../memory/heap.h"
 #include "../memory/vmm.h"
 #include "../memory/pmm.h"
 #include "../scheduler/scheduler.h"
@@ -14,6 +16,136 @@
 #include "../panic.h"
 
 extern void run_inference(void);
+extern void run_inference_quiet(void);
+extern void run_inference_row(int row_index);
+extern int run_inference_selftest(void);
+
+static int is_space_char(char c) {
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+static int is_digit_char(char c) {
+    return c >= '0' && c <= '9';
+}
+
+static int parse_ascii_milli(const char* s) {
+    if (!s) return 0;
+
+    while (*s && is_space_char(*s)) s++;
+
+    int sign = 1;
+    if (*s == '-') {
+        sign = -1;
+        s++;
+    } else if (*s == '+') {
+        s++;
+    }
+
+    int whole = 0;
+    while (is_digit_char(*s)) {
+        whole = whole * 10 + (*s - '0');
+        s++;
+    }
+
+    int frac = 0;
+    int frac_digits = 0;
+    if (*s == '.') {
+        s++;
+        while (is_digit_char(*s) && frac_digits < 3) {
+            frac = frac * 10 + (*s - '0');
+            frac_digits++;
+            s++;
+        }
+        while (is_digit_char(*s)) {
+            s++;
+        }
+    }
+    while (frac_digits < 3) {
+        frac *= 10;
+        frac_digits++;
+    }
+
+    int milli = whole * 1000 + frac;
+
+    if (*s == 'e' || *s == 'E') {
+        s++;
+        int exp_sign = 1;
+        if (*s == '-') {
+            exp_sign = -1;
+            s++;
+        } else if (*s == '+') {
+            s++;
+        }
+
+        int exp = 0;
+        while (is_digit_char(*s)) {
+            exp = exp * 10 + (*s - '0');
+            s++;
+        }
+
+        for (int i = 0; i < exp; ++i) {
+            milli = (exp_sign > 0) ? (milli * 10) : (milli / 10);
+        }
+    }
+
+    return (sign < 0) ? -milli : milli;
+}
+
+static int parse_non_negative_int(const char* s, int* value_out) {
+    if (!s || !value_out) {
+        return 0;
+    }
+
+    while (*s && is_space_char(*s)) {
+        s++;
+    }
+
+    if (!is_digit_char(*s)) {
+        return 0;
+    }
+
+    int value = 0;
+    while (is_digit_char(*s)) {
+        value = value * 10 + (*s - '0');
+        s++;
+    }
+
+    while (*s && is_space_char(*s)) {
+        s++;
+    }
+
+    if (*s != '\0') {
+        return 0;
+    }
+
+    *value_out = value;
+    return 1;
+}
+
+static void print_milli(const char* label, int milli) {
+    int negative = (milli < 0);
+    if (negative) milli = -milli;
+
+    int whole = milli / 1000;
+    int frac = milli % 1000;
+    int d2 = frac / 100;
+    int d1 = (frac / 10) % 10;
+    int d0 = frac % 10;
+
+    if (negative) {
+        printf("%s = -%d.%d%d%d\n", label, whole, d2, d1, d0);
+    } else {
+        printf("%s = %d.%d%d%d\n", label, whole, d2, d1, d0);
+    }
+}
+
+static void print_heap_stats(const char* label) {
+    printf("%s heap_capacity=%lx heap_total_free=%lx largest_free=%lx\n",
+           label,
+           (unsigned long)heap_capacity(),
+           (unsigned long)heap_total_free(),
+           (unsigned long)heap_largest_free());
+}
 
 int create_once = 0;
 int run_once = 0;
@@ -184,12 +316,98 @@ void start_shell() {
                 *fault = 0xDEADBEEF;
             } else if (strncmp("PANIC", to_upper(charBuffer), 5) == 0) {
                 panic("You asked for this lmao", 0, 0, 0, 0);
+            } else if (strncmp("NNSTRESS", to_upper(charBuffer), 8) == 0) {
+                for (int i = 0; i < 62 - 1; ++i) {
+                    charBuffer[i] = ' ';
+                }
+                print_heap_stats("NNSTRESS: before");
+                for (int i = 0; i < 20; ++i) {
+                    run_inference_quiet();
+                }
+                print_heap_stats("NNSTRESS: after");
+                charBufferIndex = 0;
+            } else if (strncmp("NNSUITE", to_upper(charBuffer), 7) == 0) {
+                for (int i = 0; i < 62 - 1; ++i) {
+                    charBuffer[i] = ' ';
+                }
+
+                print_heap_stats("NNSUITE: heap before");
+                for (int row = 0; row < 8; ++row) {
+                    run_inference_row(row);
+                }
+                run_inference_row(999);
+                run_inference_selftest();
+                for (int i = 0; i < 20; ++i) {
+                    run_inference_quiet();
+                }
+                print_heap_stats("NNSUITE: heap after");
+                charBufferIndex = 0;
+            } else if (strncmp("NNROW", to_upper(charBuffer), 5) == 0) {
+                int row_index = 0;
+                if (!parse_non_negative_int(to_upper(charBuffer) + 5, &row_index)) {
+                    printf("NNROW usage: NNROW <row_index>\n");
+                    charBufferIndex = 0;
+                    continue;
+                }
+
+                for (int i = 0; i < 62 - 1; ++i) {
+                    charBuffer[i] = ' ';
+                }
+
+                printf("Kernel: Running NN prototype row %d\n", row_index);
+                run_inference_row(row_index);
+                charBufferIndex = 0;
+            } else if (strncmp("NNTEST", to_upper(charBuffer), 6) == 0) {
+                for (int i = 0; i < 62 - 1; ++i) {
+                    charBuffer[i] = ' ';
+                }
+                run_inference_selftest();
+                charBufferIndex = 0;
             } else if (strncmp("NN", to_upper(charBuffer), 2) == 0 || strncmp("TRAIN", to_upper(charBuffer), 5) == 0) {
                 for (int i = 0; i < 62 - 1; ++i) {
                     charBuffer[i] = ' ';
                 }
                 printf("Kernel: Running NN prototype\n");
                 run_inference();
+                charBufferIndex = 0;
+            } else if (strncmp("HEAP", to_upper(charBuffer), 4) == 0) {
+                for (int i = 0; i < 62 - 1; ++i) {
+                    charBuffer[i] = ' ';
+                }
+                print_heap_stats("HEAP:");
+                heap_dump();
+                charBufferIndex = 0;
+            } else if (strncmp("TARFLOAT", to_upper(charBuffer), 8) == 0) {
+                for (int i = 0; i < 62 - 1; ++i) {
+                    charBuffer[i] = ' ';
+                }
+
+                struct tar_file file;
+                if (tarfs_open("/nn_probe.txt", &file) != 0 || file.size <= 0) {
+                    printf("TARFLOAT: /nn_probe.txt not found\n");
+                    charBufferIndex = 0;
+                    continue;
+                }
+
+                char* buf = malloc((size_t)file.size + 1);
+                if (!buf) {
+                    printf("TARFLOAT: allocation failed\n");
+                    charBufferIndex = 0;
+                    continue;
+                }
+
+                int n = tarfs_read(&file, buf, file.size);
+                if (n <= 0) {
+                    printf("TARFLOAT: read failed\n");
+                    free(buf);
+                    charBufferIndex = 0;
+                    continue;
+                }
+
+                buf[n] = '\0';
+                int parsed = parse_ascii_milli(buf);
+                print_milli("TARFLOAT: parsed", parsed);
+                free(buf);
                 charBufferIndex = 0;
             } else {
                 int validCommand = 0;

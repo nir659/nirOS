@@ -181,7 +181,6 @@ override SRCFILES += $(shell find -L build/generated -name "*.c" -type f 2>/dev/
 override SRCFILES += $(shell find -L src/arch/$(ARCH) -type f 2>/dev/null | LC_ALL=C sort)
 # Prototype build: keep only NN inference core sources in-kernel.
 override SRCFILES := $(filter-out \
-    src/kernel/neural_net/src/csv.cpp \
     src/kernel/neural_net/src/dataloader.cpp \
     src/kernel/neural_net/src/loss.cpp \
     src/kernel/neural_net/src/math_impl.cpp \

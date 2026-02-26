@@ -145,6 +145,28 @@ void heap_dump(void) {
     }
 }
 
+size_t heap_total_free(void) {
+    size_t total = 0;
+    for (heap_free_block_t *b = free_list_head; b; b = b->next) {
+        total += b->size;
+    }
+    return total;
+}
+
+size_t heap_largest_free(void) {
+    size_t largest = 0;
+    for (heap_free_block_t *b = free_list_head; b; b = b->next) {
+        if (b->size > largest) {
+            largest = b->size;
+        }
+    }
+    return largest;
+}
+
+size_t heap_capacity(void) {
+    return heap_size;
+}
+
 void *kmalloc(size_t size) {
     if (size == 0) return NULL;
     size_t payload = ALIGN_UP_HEAP(size);
